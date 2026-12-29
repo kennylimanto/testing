@@ -1,0 +1,2848 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Cozy Desk Angler v1.2.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #262947;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      touch-action: none;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+    }
+    .glass-panel {
+      background: rgba(38, 41, 71, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(253, 226, 168, 0.22);
+      box-shadow: 0 8px 28px rgba(15, 14, 30, 0.35);
+    }
+    .btn-cozy {
+      transition: transform 0.14s ease, background-color 0.18s ease, border-color 0.18s ease;
+    }
+    .btn-cozy:active {
+      transform: scale(0.95);
+    }
+    .pip-safe {
+      right: calc(12px + var(--safe-right));
+      bottom: calc(12px + var(--safe-bottom));
+    }
+    .header-safe {
+      padding-top: calc(10px + var(--safe-top));
+      padding-left: calc(12px + var(--safe-left));
+      padding-right: calc(12px + var(--safe-right));
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.9) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="text-amber-50 antialiased">
+
+  <!-- Main Procedural Game Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Top HUD & Controls -->
+  <header class="header-safe fixed top-0 left-0 right-0 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand & Score Stats -->
+    <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-300 shadow-[0_0_8px_#fde2a8]"></span>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-xs sm:text-sm font-bold tracking-wide text-amber-100">Cozy Desk Angler</h1>
+            <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-300/20 text-amber-200 font-medium">v1.2.0</span>
+          </div>
+          <p id="stepHeaderLabel" class="text-[11px] text-rose-200/90 font-medium">1/5 • Pasang Umpan ke Kail</p>
+        </div>
+      </div>
+
+      <div class="h-7 w-px bg-amber-100/15"></div>
+
+      <div class="flex items-center gap-3 text-xs">
+        <div>
+          <span class="text-[10px] uppercase tracking-wider text-amber-200/70 block">Skor</span>
+          <span id="scoreDisplay" class="font-bold text-amber-200 text-sm">0</span>
+        </div>
+        <div>
+          <span class="text-[10px] uppercase tracking-wider text-amber-200/70 block">Tangkapan</span>
+          <span id="caughtDisplay" class="font-bold text-emerald-200 text-sm">0</span>
+        </div>
+        <button id="btnCatalog" type="button" class="btn-cozy px-2.5 py-1.5 rounded-xl bg-amber-200/15 hover:bg-amber-200/25 border border-amber-200/25 text-amber-100 text-xs font-semibold">
+          Jurnal Ikan
+        </button>
+      </div>
+    </div>
+
+    <!-- Right Action Controls -->
+    <div class="glass-panel rounded-2xl px-2.5 py-1.5 flex items-center gap-1.5 pointer-events-auto">
+      <button id="btnInputMode" type="button" class="btn-cozy px-3 py-1.5 rounded-xl bg-rose-400/25 hover:bg-rose-400/35 border border-rose-300/40 text-amber-50 text-xs font-semibold flex items-center gap-1.5">
+        <span id="modeDot" class="w-2 h-2 rounded-full bg-emerald-300"></span>
+        <span id="modeLabel">Mode Mouse</span>
+      </button>
+
+      <button id="btnAudio" type="button" title="Suara Sintetis" class="btn-cozy px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium">
+        🔊
+      </button>
+
+      <button id="btnDownload" type="button" title="Unduh Salinan HTML Mandiri" class="btn-cozy px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium hidden sm:inline-flex items-center gap-1">
+        <span>⬇</span><span>Unduh HTML</span>
+      </button>
+      <button id="btnDownloadMobile" type="button" title="Unduh HTML" class="btn-cozy px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium sm:hidden">
+        ⬇
+      </button>
+
+      <button id="btnFullscreen" type="button" title="Layar Penuh" class="btn-cozy px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium">
+        ⛶
+      </button>
+    </div>
+  </header>
+
+  <!-- Step Instruction Pill (Top-Center under Header) -->
+  <div class="fixed top-[72px] sm:top-[68px] left-1/2 -translate-x-1/2 z-10 pointer-events-none w-[92%] max-w-md text-center">
+    <div class="glass-panel inline-block rounded-2xl px-4 py-2">
+      <p id="objectiveBanner" class="text-xs sm:text-sm text-amber-100 font-medium leading-snug">
+        Sentuh & tahan kotak umpan, lalu seret ke mata kail.
+      </p>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastBox" class="fixed top-[126px] left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div id="toastText" class="glass-panel rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold text-amber-200 border-amber-300/40"></div>
+  </div>
+
+  <!-- PiP Camera Preview (MediaPipe HandLandmarker) -->
+  <aside id="pipContainer" class="pip-safe fixed z-20 hidden flex-col items-end gap-1.5">
+    <div class="glass-panel rounded-2xl overflow-hidden w-44 sm:w-52 transition-all duration-200" id="pipCard">
+      <div class="flex items-center justify-between px-2.5 py-1.5 bg-black/25 border-b border-white/10">
+        <div class="flex items-center gap-1.5">
+          <span id="pipStatusDot" class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
+          <span id="gestureBadge" class="text-[10px] font-bold tracking-wider px-1.5 py-0.5 rounded bg-amber-300/20 text-amber-200">MEMUAT...</span>
+        </div>
+        <button id="btnTogglePip" type="button" class="text-[11px] text-amber-100/80 hover:text-white px-1.5 py-0.5 rounded bg-white/10" title="Lipat / Buka Kamera">
+          Lipat
+        </button>
+      </div>
+      <div id="pipViewport" class="relative w-full aspect-[4/3] bg-slate-950">
+        <video id="webcamVideo" playsinline muted autoplay class="absolute inset-0 w-full h-full object-cover -scale-x-100 opacity-85"></video>
+        <canvas id="pipOverlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+        <div id="pipLoader" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/80 text-center p-2">
+          <span class="text-[11px] text-amber-200 font-medium" id="pipLoaderText">Menyiapkan HandLandmarker...</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Catch Result Modal -->
+  <div id="catchModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
+    <div class="glass-panel animate-pop rounded-3xl max-w-sm w-full p-5 text-center border-amber-200/35">
+      <div class="flex items-center justify-center gap-2 mb-1">
+        <span id="catchTierBadge" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-300/25 text-amber-200">Kecil</span>
+        <span id="catchRecordBadge" class="hidden text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-rose-400/30 text-rose-200">Rekor Baru!</span>
+      </div>
+      <h2 id="catchFishName" class="text-xl font-extrabold text-amber-100 mt-1">Wader Danau</h2>
+      <p class="text-xs text-amber-200/75 mb-3">Tangkapan Berhasil!</p>
+
+      <div class="rounded-2xl bg-slate-900/55 border border-white/10 p-3 mb-4 flex items-center justify-center">
+        <canvas id="catchPreviewCanvas" width="240" height="120" class="w-56 h-28"></canvas>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 mb-4 text-left">
+        <div class="rounded-xl bg-white/5 p-2.5 border border-white/10">
+          <span class="text-[10px] uppercase text-amber-200/70 block">Berat Ikan</span>
+          <span id="catchWeight" class="text-base font-bold text-amber-100">0.25 kg</span>
+        </div>
+        <div class="rounded-xl bg-white/5 p-2.5 border border-white/10">
+          <span class="text-[10px] uppercase text-amber-200/70 block">Skor Diperoleh</span>
+          <span id="catchScore" class="text-base font-bold text-emerald-300">+100</span>
+        </div>
+      </div>
+
+      <button id="btnCloseCatch" type="button" class="btn-cozy w-full py-2.5 rounded-2xl bg-gradient-to-r from-amber-300 to-rose-300 text-slate-900 font-bold text-sm shadow-lg">
+        Memancing Lagi (Cubitan / Klik / Spasi)
+      </button>
+    </div>
+  </div>
+
+  <!-- Fish Catalog / Journal Modal -->
+  <div id="catalogModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="glass-panel animate-pop rounded-3xl max-w-lg w-full p-5 border-amber-200/30 max-h-[86vh] flex flex-col">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-amber-100">Jurnal Katalog Ikan</h2>
+          <p class="text-xs text-amber-200/75">Catatan tangkapan tersimpan otomatis di perangkat ini</p>
+        </div>
+        <button id="btnCloseCatalog" type="button" class="btn-cozy px-3 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold">
+          Tutup
+        </button>
+      </div>
+
+      <div id="catalogList" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1 flex-1"></div>
+
+      <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-amber-200/70">
+        <span>Pintasan Keyboard: Spasi / Panah</span>
+        <button id="btnResetSave" type="button" class="text-rose-300 hover:text-rose-200 underline">
+          Reset Data Simpanan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    // Capture pristine HTML snapshot on startup for clean standalone file export
+    const PRISTINE_HTML_SNAPSHOT = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+    // =========================================================================
+    // 1. CONFIGURATION & DATA SPECIFICATION (v1.2.0)
+    // =========================================================================
+    const CONFIG = {
+      version: '1.2.0',
+      storageKey: 'cozy_desk_angler_save_v1',
+      maxDpr: 2,
+      visual: {
+        skyPalette: ['#2a2248', '#624473', '#c66e7e', '#f3a67e', '#fde2a8'],
+        waterPalette: ['#f0ad88', '#b5788e', '#555278', '#262947'],
+        cloudsCount: 6,
+        reedsCount: 18,
+        firefliesCount: 28,
+        lilyPadsCount: 4,
+        fishSilhouettesCount: 6
+      },
+      handTracking: {
+        cdnModuleUrl: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs',
+        wasmRootUrl: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
+        modelAssetUrl: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+        xDomain: [0.12, 0.88],
+        yDomain: [0.14, 0.82],
+        pinchEnterRatio: 0.62,
+        pinchExitRatio: 0.78,
+        openPalmExtensionRatio: 1.38
+      },
+      states: {
+        BAITING: '1_BAITING',
+        CASTING: '2_CASTING',
+        JIGGING: '3_JIGGING',
+        HOOKSET: '4_HOOKSET',
+        REELING: '5_REELING'
+      },
+      params: {
+        baiting: {
+          hookSnapRadiusDesktopPx: 92,
+          hookSnapRadiusMobilePx: 104,
+          magneticLerpFactor: 0.38
+        },
+        casting: {
+          maxPullDistancePx: 145,
+          minLaunchPowerRatio: 0.14,
+          parabolicArcHeightPx: 145,
+          flightSpeedMultiplier: 1.45
+        },
+        jigging: {
+          validVerticalVelocity: [42, 1150],
+          rippleCooldownSec: 0.36,
+          fishAttractionRadiusPx: 320,
+          interestGainPerJig: 24,
+          biteInterestThreshold: 55,
+          biteDistancePx: 28
+        },
+        hookset: {
+          reactionWindowSeconds: 1.25
+        },
+        reeling: {
+          initialTensionPercent: 24,
+          maxTensionPercent: 100,
+          safeGreen: [0, 54],
+          cautionYellow: [55, 77],
+          criticalRed: [78, 100],
+          openPalmCoolingMultiplier: 1.45,
+          calmCoolingRatePerSec: 24.0,
+          struggleCoolingRatePerSec: 11.5,
+          reelTickRadians: 0.38
+        }
+      }
+    };
+
+    const FISH_CATALOG = [
+      {
+        id: 'wader_danau',
+        name: 'Wader Danau',
+        size_tier: 'small',
+        tier_label: 'Kecil',
+        weight_range_kg: [0.1, 0.4],
+        struggle_frequency: 'low',
+        struggle_interval_sec: [3.6, 5.2],
+        struggle_duration_sec: [1.1, 1.6],
+        tension_multiplier: 0.8,
+        pull_speed: 1.4,
+        initial_distance_m: 12,
+        score: 100,
+        colors: {
+          body: '#b8e0d2',
+          belly: '#eef7f4',
+          fin: '#f4a37c',
+          stripe: '#6b9080',
+          spots: false,
+          whiskers: false
+        }
+      },
+      {
+        id: 'nila_kuning',
+        name: 'Nila Kuning',
+        size_tier: 'medium',
+        tier_label: 'Sedang',
+        weight_range_kg: [0.5, 1.5],
+        struggle_frequency: 'moderate',
+        struggle_interval_sec: [2.6, 4.0],
+        struggle_duration_sec: [1.4, 2.1],
+        tension_multiplier: 1.1,
+        pull_speed: 1.12,
+        initial_distance_m: 16,
+        score: 250,
+        colors: {
+          body: '#f6bd60',
+          belly: '#fff3d6',
+          fin: '#f28482',
+          stripe: '#d48c2a',
+          spots: false,
+          whiskers: false
+        }
+      },
+      {
+        id: 'koi_senja',
+        name: 'Koi Senja',
+        size_tier: 'large',
+        tier_label: 'Besar',
+        weight_range_kg: [1.8, 4.2],
+        struggle_frequency: 'frequent_short_bursts',
+        struggle_interval_sec: [1.7, 2.7],
+        struggle_duration_sec: [1.0, 1.6],
+        tension_multiplier: 1.45,
+        pull_speed: 0.88,
+        initial_distance_m: 20,
+        score: 500,
+        colors: {
+          body: '#fff5eb',
+          belly: '#ffe5d9',
+          fin: '#ff758f',
+          stripe: '#f06543',
+          spots: true,
+          whiskers: false
+        }
+      },
+      {
+        id: 'lele_penjaga',
+        name: 'Lele Penjaga Danau',
+        size_tier: 'legendary',
+        tier_label: 'Legendaris',
+        weight_range_kg: [4.5, 9.6],
+        struggle_frequency: 'heavy_surges',
+        struggle_interval_sec: [1.6, 2.5],
+        struggle_duration_sec: [1.7, 2.4],
+        tension_multiplier: 1.8,
+        pull_speed: 0.68,
+        initial_distance_m: 25,
+        score: 1100,
+        colors: {
+          body: '#4a4063',
+          belly: '#9a8c98',
+          fin: '#f4a261',
+          stripe: '#e9c46a',
+          spots: false,
+          whiskers: true
+        }
+      }
+    ];
+
+    // =========================================================================
+    // 2. UTILITIES & HAPTICS
+    // =========================================================================
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const rand = (min, max) => min + Math.random() * (max - min);
+    const hypot = (dx, dy) => Math.hypot(dx, dy);
+
+    const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+
+    function triggerHaptic(pattern) {
+      try {
+        if (navigator.vibrate) navigator.vibrate(pattern);
+      } catch (_) { /* ignore unsupported environments */ }
+    }
+
+    // =========================================================================
+    // 3. PROCEDURAL WEB AUDIO ENGINE (100% Synthetic)
+    // =========================================================================
+    class ProceduralAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.noiseBuffer = null;
+        this.lastWarningTime = 0;
+      }
+
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+          this._buildWhiteNoiseBuffer();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      _buildWhiteNoiseBuffer() {
+        const sampleRate = this.ctx.sampleRate;
+        const length = sampleRate * 1.5;
+        const buffer = this.ctx.createBuffer(1, length, sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        this.noiseBuffer = buffer;
+      }
+
+      // Dual oscillator (triangle 520->1180 Hz + sine 880 Hz)
+      playBaitClick() {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc1.type = 'triangle';
+        osc1.frequency.setValueAtTime(520, now);
+        osc1.frequency.exponentialRampToValueAtTime(1180, now + 0.075);
+
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(880, now);
+
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.095);
+        osc2.stop(now + 0.095);
+      }
+
+      // Bandpass-filtered white noise + sine bubble pitch sweep (280->620 Hz)
+      playWaterSplash(intensity = 1.0) {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx || !this.noiseBuffer) return;
+        const now = this.ctx.currentTime;
+        const dur = 0.18 + 0.16 * intensity;
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = this.noiseBuffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(750, now);
+        filter.frequency.exponentialRampToValueAtTime(340, now + dur);
+        filter.Q.value = 1.4;
+
+        const nGain = this.ctx.createGain();
+        nGain.gain.setValueAtTime(0.22 * intensity, now);
+        nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        noise.connect(filter);
+        filter.connect(nGain);
+        nGain.connect(this.ctx.destination);
+
+        noise.start(now);
+        noise.stop(now + dur);
+
+        // Sine bubble sweep 280 -> 620 Hz
+        const bubble = this.ctx.createOscillator();
+        const bGain = this.ctx.createGain();
+        bubble.type = 'sine';
+        bubble.frequency.setValueAtTime(280, now + 0.02);
+        bubble.frequency.exponentialRampToValueAtTime(620, now + 0.13);
+
+        bGain.gain.setValueAtTime(0.13 * intensity, now + 0.02);
+        bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+        bubble.connect(bGain);
+        bGain.connect(this.ctx.destination);
+        bubble.start(now + 0.02);
+        bubble.stop(now + 0.16);
+      }
+
+      // Short triangle click (base 680 Hz rising with tensionRatio)
+      playReelTick(tensionRatio = 0.25) {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const baseFreq = 680 + clamp(tensionRatio, 0, 1) * 480;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.028);
+
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.035);
+      }
+
+      // Lowpass-filtered sawtooth pulse when tension > 78%
+      playTensionWarning() {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (now - this.lastWarningTime < 0.24) return;
+        this.lastWarningTime = now;
+
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(195, now);
+        osc.frequency.linearRampToValueAtTime(235, now + 0.11);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(640, now);
+
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.14);
+      }
+
+      // Warm lo-fi Cmaj9 arpeggio (C5, E5, G5, B5, D6)
+      playFishCaughtChime() {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
+
+        notes.forEach((freq, idx) => {
+          const start = now + idx * 0.085;
+          const osc = this.ctx.createOscillator();
+          const sub = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, start);
+
+          sub.type = 'sine';
+          sub.frequency.setValueAtTime(freq * 0.5, start);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(2200, start);
+
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.16, start + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.65);
+
+          osc.connect(filter);
+          sub.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(start);
+          sub.start(start);
+          osc.stop(start + 0.68);
+          sub.stop(start + 0.68);
+        });
+      }
+
+      // Highpass white noise whip + descending triangle pitch drop (740->110 Hz)
+      playLineSnap() {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        if (this.noiseBuffer) {
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = this.noiseBuffer;
+          const hp = this.ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.setValueAtTime(1800, now);
+
+          const nGain = this.ctx.createGain();
+          nGain.gain.setValueAtTime(0.26, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+          noise.connect(hp);
+          hp.connect(nGain);
+          nGain.connect(this.ctx.destination);
+          noise.start(now);
+          noise.stop(now + 0.15);
+        }
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(740, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.28);
+
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.32);
+      }
+    }
+
+    const audio = new ProceduralAudio();
+
+    // =========================================================================
+    // 4. PERSISTENCE MANAGER (localStorage)
+    // =========================================================================
+    function createDefaultSave() {
+      const records = {};
+      FISH_CATALOG.forEach(f => {
+        records[f.id] = { count: 0, bestWeight: 0 };
+      });
+      return { score: 0, totalCaught: 0, records };
+    }
+
+    function loadSaveData() {
+      try {
+        const raw = localStorage.getItem(CONFIG.storageKey);
+        if (!raw) return createDefaultSave();
+        const parsed = JSON.parse(raw);
+        const def = createDefaultSave();
+        return {
+          score: Number(parsed.score) || 0,
+          totalCaught: Number(parsed.totalCaught) || 0,
+          records: { ...def.records, ...(parsed.records || {}) }
+        };
+      } catch (_) {
+        return createDefaultSave();
+      }
+    }
+
+    function persistSaveData(data) {
+      try {
+        localStorage.setItem(CONFIG.storageKey, JSON.stringify(data));
+      } catch (_) { /* ignore storage quota errors */ }
+    }
+
+    let saveData = loadSaveData();
+
+    // =========================================================================
+    // 5. PROCEDURAL VECTOR FISH RENDERER (Used in Canvas, Modal & Catalog)
+    // =========================================================================
+    function drawFishIllustration(ctx, fish, cx, cy, scale = 1, flipX = false, alpha = 1, silhouetteOnly = false) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (flipX) ctx.scale(-1, 1);
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = alpha;
+
+      const c = fish.colors;
+
+      // Tail fin
+      ctx.fillStyle = silhouetteOnly ? '#222642' : c.fin;
+      ctx.beginPath();
+      ctx.moveTo(-36, 0);
+      ctx.quadraticCurveTo(-56, -22, -62, -16);
+      ctx.quadraticCurveTo(-50, 0, -62, 16);
+      ctx.quadraticCurveTo(-56, 22, -36, 0);
+      ctx.fill();
+
+      // Dorsal & ventral fins
+      ctx.beginPath();
+      ctx.moveTo(-10, -18);
+      ctx.quadraticCurveTo(4, -34, 18, -16);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(-4, 17);
+      ctx.quadraticCurveTo(4, 29, 14, 16);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main body
+      ctx.fillStyle = silhouetteOnly ? '#222642' : c.body;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 42, 21, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (!silhouetteOnly) {
+        // Belly clip highlight
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 42, 21, 0, 0, Math.PI * 2);
+        ctx.clip();
+
+        ctx.fillStyle = c.belly;
+        ctx.beginPath();
+        ctx.ellipse(2, 13, 38, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Stripes or Koi Spots
+        if (c.spots) {
+          ctx.fillStyle = c.stripe;
+          ctx.beginPath();
+          ctx.ellipse(-10, -7, 12, 8, 0.3, 0, Math.PI * 2);
+          ctx.ellipse(12, -4, 9, 7, -0.2, 0, Math.PI * 2);
+          ctx.ellipse(-22, 3, 7, 5, 0.1, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = c.stripe;
+          ctx.lineWidth = 3.2;
+          ctx.lineCap = 'round';
+          for (let sx = -18; sx <= 10; sx += 9) {
+            ctx.beginPath();
+            ctx.moveTo(sx, -15);
+            ctx.quadraticCurveTo(sx - 3, -2, sx + 1, 8);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+
+        // Pectoral fin
+        ctx.fillStyle = c.fin;
+        ctx.beginPath();
+        ctx.ellipse(10, 8, 9, 5, 0.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Catfish whiskers (barbels)
+        if (c.whiskers) {
+          ctx.strokeStyle = c.stripe;
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(37, 4);
+          ctx.quadraticCurveTo(50, 12, 56, 20);
+          ctx.moveTo(35, 8);
+          ctx.quadraticCurveTo(45, 17, 47, 24);
+          ctx.stroke();
+        }
+
+        // Cute cozy eye
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(25, -5, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1f2033';
+        ctx.beginPath();
+        ctx.arc(26.2, -5, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(27, -6, 1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 6. DOM REFERENCES & UI HELPERS
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const ui = {
+      stepHeaderLabel: document.getElementById('stepHeaderLabel'),
+      scoreDisplay: document.getElementById('scoreDisplay'),
+      caughtDisplay: document.getElementById('caughtDisplay'),
+      objectiveBanner: document.getElementById('objectiveBanner'),
+      btnInputMode: document.getElementById('btnInputMode'),
+      modeLabel: document.getElementById('modeLabel'),
+      modeDot: document.getElementById('modeDot'),
+      btnAudio: document.getElementById('btnAudio'),
+      btnDownload: document.getElementById('btnDownload'),
+      btnDownloadMobile: document.getElementById('btnDownloadMobile'),
+      btnFullscreen: document.getElementById('btnFullscreen'),
+      btnCatalog: document.getElementById('btnCatalog'),
+      toastBox: document.getElementById('toastBox'),
+      toastText: document.getElementById('toastText'),
+      pipContainer: document.getElementById('pipContainer'),
+      pipViewport: document.getElementById('pipViewport'),
+      btnTogglePip: document.getElementById('btnTogglePip'),
+      webcamVideo: document.getElementById('webcamVideo'),
+      pipOverlayCanvas: document.getElementById('pipOverlayCanvas'),
+      pipLoader: document.getElementById('pipLoader'),
+      pipLoaderText: document.getElementById('pipLoaderText'),
+      gestureBadge: document.getElementById('gestureBadge'),
+      pipStatusDot: document.getElementById('pipStatusDot'),
+      catchModal: document.getElementById('catchModal'),
+      catchTierBadge: document.getElementById('catchTierBadge'),
+      catchRecordBadge: document.getElementById('catchRecordBadge'),
+      catchFishName: document.getElementById('catchFishName'),
+      catchPreviewCanvas: document.getElementById('catchPreviewCanvas'),
+      catchWeight: document.getElementById('catchWeight'),
+      catchScore: document.getElementById('catchScore'),
+      btnCloseCatch: document.getElementById('btnCloseCatch'),
+      catalogModal: document.getElementById('catalogModal'),
+      catalogList: document.getElementById('catalogList'),
+      btnCloseCatalog: document.getElementById('btnCloseCatalog'),
+      btnResetSave: document.getElementById('btnResetSave')
+    };
+
+    let toastTimeout = null;
+    function showToast(msg, duration = 2200) {
+      ui.toastText.textContent = msg;
+      ui.toastBox.classList.remove('opacity-0');
+      ui.toastBox.classList.add('opacity-100');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        ui.toastBox.classList.remove('opacity-100');
+        ui.toastBox.classList.add('opacity-0');
+      }, duration);
+    }
+
+    function updateScoreUI() {
+      ui.scoreDisplay.textContent = saveData.score.toLocaleString('id-ID');
+      ui.caughtDisplay.textContent = saveData.totalCaught.toLocaleString('id-ID');
+    }
+    updateScoreUI();
+
+    // =========================================================================
+    // 7. AMBIENT ENVIRONMENT & GAME STATE OBJECTS
+    // =========================================================================
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
+    let waterY = viewH * 0.36;
+
+    const env = {
+      clouds: [],
+      reeds: [],
+      fireflies: [],
+      lilyPads: [],
+      silhouettes: [],
+      ripples: [],
+      particles: []
+    };
+
+    const input = {
+      cameraMode: false,
+      pointerDown: false,
+      rightButtonDown: false,
+      x: viewW * 0.5,
+      y: viewH * 0.65,
+      prevY: viewH * 0.65,
+      vy: 0,
+      gesture: 'OPEN_PALM', // OPEN_PALM | PINCH | FIST | CIRCULAR_REEL
+      handVisible: false,
+      isPinching: false,
+      prevIsPinching: false,
+      prevGesture: 'OPEN_PALM',
+      keySpaceDown: false,
+      keyAimOffset: 0
+    };
+
+    const game = {
+      state: CONFIG.states.BAITING,
+      time: 0,
+      modalOpen: false,
+
+      // Ergonomic anchors (recomputed on resize)
+      baitBox: { x: 0, y: 0, r: 46 },
+      hookRest: { x: 0, y: 0 },
+      hookPos: { x: 0, y: 0 },
+      reelCenter: { x: 0, y: 0, r: 74 },
+      rodBase: { x: 0, y: 0 },
+      rodTip: { x: 0, y: 0 },
+
+      // State 1: Baiting
+      draggingBait: false,
+      baitPos: { x: 0, y: 0 },
+      baitSnappedPreview: false,
+
+      // State 2: Casting
+      pullingSlingshot: false,
+      pullVec: { x: 0, y: 0 },
+      launchPower: 0,
+      targetPos: { x: 0, y: 0 },
+      isFlying: false,
+      flightProgress: 0,
+      flightStart: { x: 0, y: 0 },
+      bobberPos: { x: 0, y: 0 },
+
+      // State 3: Jigging
+      lastRippleTime: 0,
+      bobberDip: 0,
+      jigDirection: 0,
+      targetFishEntity: null,
+
+      // State 4: Hookset
+      hooksetTimer: 0,
+      hookedSpecies: null,
+
+      // State 5: Reeling
+      tension: 24,
+      distance: 12,
+      maxDistance: 12,
+      isStruggling: false,
+      phaseTimer: 3.0,
+      reelAngle: 0,
+      prevPointerReelAngle: null,
+      tickAngleAccum: 0,
+      reelingActiveFrame: false,
+      rodShake: 0
+    };
+
+    function pickWeightedFishSpecies(indexHint = -1) {
+      // Ensure diverse presence across the 6 active silhouettes
+      if (indexHint >= 0 && indexHint < 4) return FISH_CATALOG[indexHint];
+      const roll = Math.random();
+      if (roll < 0.36) return FISH_CATALOG[0];
+      if (roll < 0.68) return FISH_CATALOG[1];
+      if (roll < 0.90) return FISH_CATALOG[2];
+      return FISH_CATALOG[3];
+    }
+
+    function spawnSilhouette(index) {
+      const species = pickWeightedFishSpecies(index);
+      const tierScale = { small: 0.42, medium: 0.56, large: 0.72, legendary: 0.90 }[species.size_tier] || 0.5;
+      const minY = waterY + 42;
+      const maxY = viewH * 0.76;
+      return {
+        species,
+        scale: tierScale,
+        x: rand(viewW * 0.14, viewW * 0.86),
+        y: rand(minY, Math.max(minY + 40, maxY)),
+        angle: rand(0, Math.PI * 2),
+        speed: rand(22, 42),
+        turnTimer: rand(1.5, 4.0),
+        tailPhase: rand(0, Math.PI * 2),
+        interest: 0
+      };
+    }
+
+    function initEnvironment() {
+      env.clouds = Array.from({ length: CONFIG.visual.cloudsCount }, (_, i) => ({
+        x: (viewW / CONFIG.visual.cloudsCount) * i + rand(-40, 40),
+        y: rand(viewH * 0.06, waterY * 0.72),
+        w: rand(90, 180),
+        h: rand(24, 44),
+        speed: rand(4, 11)
+      }));
+
+      env.reeds = Array.from({ length: CONFIG.visual.reedsCount }, (_, i) => {
+        const leftSide = i < CONFIG.visual.reedsCount / 2;
+        const spread = Math.min(160, viewW * 0.22);
+        return {
+          x: leftSide ? rand(8, spread) : rand(viewW - spread, viewW - 8),
+          baseY: rand(viewH * 0.84, viewH + 15),
+          height: rand(95, 185),
+          phase: rand(0, Math.PI * 2),
+          hasCattail: i % 3 === 0
+        };
+      });
+
+      env.fireflies = Array.from({ length: CONFIG.visual.firefliesCount }, () => ({
+        x: rand(20, viewW - 20),
+        y: rand(viewH * 0.18, viewH * 0.88),
+        vx: rand(-12, 12),
+        vy: rand(-8, 8),
+        phase: rand(0, Math.PI * 2),
+        radius: rand(1.6, 3.2)
+      }));
+
+      env.lilyPads = Array.from({ length: CONFIG.visual.lilyPadsCount }, (_, i) => ({
+        x: viewW * (0.16 + i * 0.22) + rand(-25, 25),
+        y: rand(waterY + 55, viewH * 0.70),
+        rx: rand(26, 38),
+        ry: rand(11, 16),
+        notchAngle: rand(0.2, 2.5),
+        hasFlower: i % 2 === 1,
+        phase: rand(0, Math.PI * 2)
+      }));
+
+      env.silhouettes = Array.from({ length: CONFIG.visual.fishSilhouettesCount }, (_, i) => spawnSilhouette(i));
+    }
+
+    function updateLayoutAnchors() {
+      const prevW = viewW || window.innerWidth;
+      const prevH = viewH || window.innerHeight;
+
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      waterY = viewH * 0.36;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, CONFIG.maxDpr);
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Ergonomic middle-to-bottom anchors
+      game.baitBox.x = clamp(viewW * 0.23, 72, viewW * 0.34);
+      game.baitBox.y = clamp(viewH * 0.74, waterY + 120, viewH - 85);
+      game.baitBox.r = viewW < 500 ? 44 : 50;
+
+      game.hookRest.x = viewW * 0.50;
+      game.hookRest.y = clamp(viewH * 0.63, waterY + 85, viewH - 150);
+
+      game.reelCenter.x = viewW * 0.50;
+      game.reelCenter.y = clamp(viewH * 0.76, waterY + 150, viewH - 96);
+      game.reelCenter.r = viewW < 500 ? 66 : 76;
+
+      game.rodBase.x = viewW * 0.88;
+      game.rodBase.y = viewH + 16;
+
+      if (!game.draggingBait) {
+        game.baitPos.x = game.baitBox.x;
+        game.baitPos.y = game.baitBox.y;
+      }
+
+      if (game.bobberPos.x > 0 && prevW > 0 && prevH > 0) {
+        game.bobberPos.x = clamp((game.bobberPos.x / prevW) * viewW, 50, viewW - 50);
+        game.bobberPos.y = clamp((game.bobberPos.y / prevH) * viewH, waterY + 26, viewH * 0.72);
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      updateLayoutAnchors();
+    });
+
+    // =========================================================================
+    // 8. STATE MACHINE TRANSITIONS & GAMEPLAY LOGIC
+    // =========================================================================
+    function addRipple(x, y, maxR = 46, color = 'rgba(253, 226, 168, 0.65)') {
+      env.ripples.push({ x, y, r: 4, maxR, alpha: 1, color });
+    }
+
+    function addSparkles(x, y, color = '#fde2a8', count = 10) {
+      for (let i = 0; i < count; i++) {
+        const ang = rand(0, Math.PI * 2);
+        const spd = rand(35, 125);
+        env.particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 25,
+          life: 1,
+          decay: rand(1.4, 2.4),
+          size: rand(2, 4.5),
+          color
+        });
+      }
+    }
+
+    function setBannerForState(state) {
+      const modeCamera = input.cameraMode;
+      if (state === CONFIG.states.BAITING) {
+        ui.stepHeaderLabel.textContent = '1/5 • Pasang Umpan ke Kail';
+        ui.objectiveBanner.textContent = modeCamera
+          ? 'Cubit (PINCH) kotak umpan di kiri bawah, seret ke mata kail, lalu lepas.'
+          : (isTouchDevice
+              ? 'Sentuh & tahan kotak umpan, seret ke mata kail, lalu lepas.'
+              : 'Klik-tahan kotak umpan, seret ke mata kail, lalu lepas (atau tekan Spasi).');
+      } else if (state === CONFIG.states.CASTING) {
+        ui.stepHeaderLabel.textContent = '2/5 • Tarik & Lontarkan Ketapel';
+        ui.objectiveBanner.textContent = modeCamera
+          ? 'Cubit mata kail, tarik ke bawah untuk membidik, lalu buka telapak (TERBUKA).'
+          : 'Tarik mata kail ke bawah seperti ketapel, lalu lepas untuk melontar (atau tahan Spasi).';
+      } else if (state === CONFIG.states.JIGGING) {
+        ui.stepHeaderLabel.textContent = '3/5 • Goda Ikan dengan Riak Halus';
+        ui.objectiveBanner.textContent = modeCamera
+          ? 'Goyangkan tangan naik-turun secara halus untuk memikat siluet ikan terdekat.'
+          : 'Goyangkan jari/mouse naik-turun atau ketuk lembut layar untuk membuat riak pemikat.';
+      } else if (state === CONFIG.states.HOOKSET) {
+        ui.stepHeaderLabel.textContent = '4/5 • Sentak Kail Tepat Waktu!';
+        ui.objectiveBanner.textContent = modeCamera
+          ? 'IKAN MENYAMBAR! Cepat KEPALKAN TANGAN (MENGEPAL) sekarang!'
+          : 'IKAN MENYAMBAR! Cepat Ketuk Layar / Klik / Tekan Spasi sekarang!';
+      } else if (state === CONFIG.states.REELING) {
+        ui.stepHeaderLabel.textContent = '5/5 • Tarik-Ulur Ketegangan Senar';
+        ui.objectiveBanner.textContent = modeCamera
+          ? 'Putar tangan mengelilingi roda Reel. Saat ikan MERONTA, berhenti & buka telapak!'
+          : 'Putar mengelilingi roda Reel. Saat ikan MERONTA (merah), lepas sentuhan/klik untuk mengulur!';
+      }
+    }
+
+    function enterState(newState) {
+      game.state = newState;
+      game.draggingBait = false;
+      game.pullingSlingshot = false;
+      game.isFlying = false;
+      game.prevPointerReelAngle = null;
+      setBannerForState(newState);
+
+      if (newState === CONFIG.states.BAITING) {
+        game.baitPos.x = game.baitBox.x;
+        game.baitPos.y = game.baitBox.y;
+        game.baitSnappedPreview = false;
+      } else if (newState === CONFIG.states.CASTING) {
+        game.pullVec.x = 0;
+        game.pullVec.y = 0;
+        game.launchPower = 0;
+      } else if (newState === CONFIG.states.JIGGING) {
+        game.lastRippleTime = 0;
+        env.silhouettes.forEach(s => { s.interest = Math.min(s.interest, 15); });
+      } else if (newState === CONFIG.states.HOOKSET) {
+        game.hooksetTimer = CONFIG.params.hookset.reactionWindowSeconds;
+        audio.playWaterSplash(1.3);
+        triggerHaptic([45, 30, 65]);
+        addRipple(game.bobberPos.x, game.bobberPos.y, 78, 'rgba(255, 255, 255, 0.9)');
+        addSparkles(game.bobberPos.x, game.bobberPos.y, '#ffffff', 14);
+      } else if (newState === CONFIG.states.REELING) {
+        const sp = game.hookedSpecies || FISH_CATALOG[0];
+        game.tension = CONFIG.params.reeling.initialTensionPercent;
+        game.distance = sp.initial_distance_m;
+        game.maxDistance = sp.initial_distance_m;
+        game.isStruggling = false;
+        game.phaseTimer = rand(sp.struggle_interval_sec[0], sp.struggle_interval_sec[1]);
+        game.tickAngleAccum = 0;
+      }
+    }
+
+    function computeSlingshotTarget(pullX, pullY) {
+      const maxPull = CONFIG.params.casting.maxPullDistancePx;
+      const dist = hypot(pullX, pullY);
+      const clampedDist = Math.min(dist, maxPull);
+      const ratio = clampedDist / maxPull;
+
+      // Pulling down/back launches up/forward into the lake
+      const normX = dist > 0.001 ? pullX / dist : 0;
+      const normY = dist > 0.001 ? pullY / dist : 1;
+
+      const lateralOffset = -normX * ratio * (viewW * 0.36);
+      const forwardFactor = clamp((normY > -0.15 ? ratio : ratio * 0.35), 0.12, 1.0);
+
+      const minWaterY = waterY + 34;
+      const maxWaterY = Math.min(viewH * 0.60, game.hookRest.y - 35);
+      const targetX = clamp(game.hookRest.x + lateralOffset + input.keyAimOffset, 56, viewW - 56);
+      const targetY = clamp(lerp(maxWaterY, minWaterY, forwardFactor), minWaterY, Math.max(minWaterY + 10, maxWaterY));
+
+      return { ratio, targetX, targetY, clampedX: normX * clampedDist, clampedY: normY * clampedDist };
+    }
+
+    function performJigRipple() {
+      if (game.state !== CONFIG.states.JIGGING) return;
+      if (game.time - game.lastRippleTime < CONFIG.params.jigging.rippleCooldownSec) return;
+
+      game.lastRippleTime = game.time;
+      game.bobberDip = 7;
+      audio.playWaterSplash(0.45);
+      triggerHaptic(10);
+      addRipple(game.bobberPos.x, game.bobberPos.y, 54, 'rgba(253, 226, 168, 0.8)');
+
+      // Attract fish within radius (and gently guide closest fish if all are slightly outside)
+      let closest = null;
+      let closestDist = Infinity;
+
+      env.silhouettes.forEach(s => {
+        const d = hypot(s.x - game.bobberPos.x, s.y - game.bobberPos.y);
+        if (d < closestDist) {
+          closestDist = d;
+          closest = s;
+        }
+        if (d <= CONFIG.params.jigging.fishAttractionRadiusPx) {
+          s.interest = Math.min(100, s.interest + CONFIG.params.jigging.interestGainPerJig);
+          s.angle = Math.atan2(game.bobberPos.y - s.y, game.bobberPos.x - s.x);
+        }
+      });
+
+      if (closest && closestDist > CONFIG.params.jigging.fishAttractionRadiusPx) {
+        closest.angle = Math.atan2(game.bobberPos.y - closest.y, game.bobberPos.x - closest.x);
+        closest.interest = Math.min(100, closest.interest + 14);
+      }
+    }
+
+    function triggerHooksetAttempt() {
+      if (game.state !== CONFIG.states.HOOKSET) return;
+      audio.playBaitClick();
+      audio.playWaterSplash(0.95);
+      triggerHaptic([25, 25, 45]);
+      showToast(`Kail Tersangkut! Tarik ikan dengan bijak.`);
+      enterState(CONFIG.states.REELING);
+    }
+
+    function handleFishCaught() {
+      const fish = game.hookedSpecies || FISH_CATALOG[0];
+      const weight = Number(rand(fish.weight_range_kg[0], fish.weight_range_kg[1]).toFixed(2));
+
+      const prevRecord = saveData.records[fish.id] || { count: 0, bestWeight: 0 };
+      const isNewRecord = weight > prevRecord.bestWeight;
+
+      saveData.score += fish.score;
+      saveData.totalCaught += 1;
+      saveData.records[fish.id] = {
+        count: prevRecord.count + 1,
+        bestWeight: Math.max(prevRecord.bestWeight, weight)
+      };
+      persistSaveData(saveData);
+      updateScoreUI();
+
+      audio.playFishCaughtChime();
+      triggerHaptic([30, 35, 30, 35, 85]);
+      addSparkles(game.bobberPos.x, game.bobberPos.y, '#fde2a8', 24);
+
+      openCatchModal(fish, weight, isNewRecord);
+    }
+
+    function handleLineFailure(reasonMsg) {
+      audio.playLineSnap();
+      triggerHaptic([85, 40, 85]);
+      showToast(reasonMsg, 2600);
+      // Respawn hooked silhouette back into lake
+      env.silhouettes = Array.from({ length: CONFIG.visual.fishSilhouettesCount }, (_, i) => spawnSilhouette(i));
+      enterState(CONFIG.states.BAITING);
+    }
+
+    // =========================================================================
+    // 9. MODALS (Catch Result & Fish Journal Catalog)
+    // =========================================================================
+    function openCatchModal(fish, weight, isNewRecord) {
+      game.modalOpen = true;
+      ui.catchTierBadge.textContent = fish.tier_label;
+      ui.catchFishName.textContent = fish.name;
+      ui.catchWeight.textContent = `${weight.toFixed(2)} kg`;
+      ui.catchScore.textContent = `+${fish.score}`;
+
+      if (isNewRecord) {
+        ui.catchRecordBadge.classList.remove('hidden');
+      } else {
+        ui.catchRecordBadge.classList.add('hidden');
+      }
+
+      const pCanvas = ui.catchPreviewCanvas;
+      const pCtx = pCanvas.getContext('2d');
+      pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+
+      // Soft sunset backdrop inside preview card
+      const grad = pCtx.createLinearGradient(0, 0, 0, pCanvas.height);
+      grad.addColorStop(0, 'rgba(243, 166, 126, 0.22)');
+      grad.addColorStop(1, 'rgba(38, 41, 71, 0.45)');
+      pCtx.fillStyle = grad;
+      pCtx.fillRect(0, 0, pCanvas.width, pCanvas.height);
+
+      drawFishIllustration(pCtx, fish, pCanvas.width * 0.5, pCanvas.height * 0.52, 1.35, false, 1, false);
+
+      ui.catchModal.classList.remove('hidden');
+      ui.catchModal.classList.add('flex');
+    }
+
+    function closeCatchModal() {
+      if (ui.catchModal.classList.contains('hidden')) return;
+      ui.catchModal.classList.add('hidden');
+      ui.catchModal.classList.remove('flex');
+      game.modalOpen = false;
+      audio.playBaitClick();
+      env.silhouettes = Array.from({ length: CONFIG.visual.fishSilhouettesCount }, (_, i) => spawnSilhouette(i));
+      enterState(CONFIG.states.BAITING);
+    }
+
+    function renderCatalogModal() {
+      ui.catalogList.innerHTML = '';
+      FISH_CATALOG.forEach(fish => {
+        const rec = saveData.records[fish.id] || { count: 0, bestWeight: 0 };
+        const unlocked = rec.count > 0;
+
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl bg-slate-900/55 border border-white/10 p-3 flex items-center gap-3';
+
+        const thumb = document.createElement('canvas');
+        thumb.width = 110;
+        thumb.height = 68;
+        thumb.className = 'w-24 h-14 rounded-xl bg-white/5 shrink-0';
+        const tCtx = thumb.getContext('2d');
+        drawFishIllustration(tCtx, fish, 55, 34, 0.78, false, unlocked ? 1 : 0.6, !unlocked);
+
+        const info = document.createElement('div');
+        info.className = 'flex-1 min-w-0';
+        info.innerHTML = `
+          <div class="flex items-center gap-1.5">
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-300/20 text-amber-200 font-bold">${fish.tier_label}</span>
+            <span class="text-[10px] text-emerald-300 font-semibold">+${fish.score} poin</span>
+          </div>
+          <h3 class="text-sm font-bold text-amber-100 truncate mt-0.5">${unlocked ? fish.name : '??? (' + fish.tier_label + ')'}</h3>
+          <p class="text-[11px] text-amber-200/75 mt-0.5">
+            Tertangkap: <strong class="text-amber-100">${rec.count}x</strong> • Rekor: <strong class="text-amber-100">${rec.bestWeight > 0 ? rec.bestWeight.toFixed(2) + ' kg' : '-'}</strong>
+          </p>
+        `;
+
+        card.appendChild(thumb);
+        card.appendChild(info);
+        ui.catalogList.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // 10. POINTER (TOUCH / MOUSE) & KEYBOARD INPUT HANDLERS
+    // =========================================================================
+    function getSnapRadius() {
+      return isTouchDevice
+        ? CONFIG.params.baiting.hookSnapRadiusMobilePx
+        : CONFIG.params.baiting.hookSnapRadiusDesktopPx;
+    }
+
+    function onPrimaryPress(x, y) {
+      audio.unlock();
+      if (game.modalOpen) return;
+
+      if (game.state === CONFIG.states.BAITING) {
+        const dBox = hypot(x - game.baitBox.x, y - game.baitBox.y);
+        if (dBox <= game.baitBox.r + 30) {
+          game.draggingBait = true;
+          game.baitPos.x = x;
+          game.baitPos.y = y;
+          audio.playBaitClick();
+          triggerHaptic(14);
+        }
+      } else if (game.state === CONFIG.states.CASTING && !game.isFlying) {
+        const dHook = hypot(x - game.hookPos.x, y - game.hookPos.y);
+        if (dHook <= 98) {
+          game.pullingSlingshot = true;
+          audio.playBaitClick();
+          triggerHaptic(14);
+        }
+      } else if (game.state === CONFIG.states.JIGGING) {
+        performJigRipple();
+      } else if (game.state === CONFIG.states.HOOKSET) {
+        triggerHooksetAttempt();
+      } else if (game.state === CONFIG.states.REELING) {
+        game.prevPointerReelAngle = Math.atan2(y - game.reelCenter.y, x - game.reelCenter.x);
+      }
+    }
+
+    function onPrimaryRelease() {
+      if (game.state === CONFIG.states.BAITING && game.draggingBait) {
+        game.draggingBait = false;
+        const dHook = hypot(game.baitPos.x - game.hookPos.x, game.baitPos.y - game.hookPos.y);
+        if (dHook <= getSnapRadius()) {
+          audio.playBaitClick();
+          triggerHaptic([18, 25, 22]);
+          addSparkles(game.hookPos.x, game.hookPos.y, '#fde2a8', 12);
+          enterState(CONFIG.states.CASTING);
+        } else {
+          game.baitPos.x = game.baitBox.x;
+          game.baitPos.y = game.baitBox.y;
+        }
+      } else if (game.state === CONFIG.states.CASTING && game.pullingSlingshot) {
+        game.pullingSlingshot = false;
+        if (game.launchPower >= CONFIG.params.casting.minLaunchPowerRatio) {
+          game.isFlying = true;
+          game.flightProgress = 0;
+          game.flightStart.x = game.hookPos.x;
+          game.flightStart.y = game.hookPos.y;
+          triggerHaptic(20);
+        } else {
+          game.pullVec.x = 0;
+          game.pullVec.y = 0;
+          game.launchPower = 0;
+        }
+      } else if (game.state === CONFIG.states.REELING) {
+        game.prevPointerReelAngle = null;
+      }
+    }
+
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    canvas.addEventListener('pointerdown', e => {
+      if (e.button === 2) {
+        input.rightButtonDown = true;
+        return;
+      }
+      input.pointerDown = true;
+      input.x = e.clientX;
+      input.y = e.clientY;
+      input.prevY = e.clientY;
+      if (!input.cameraMode) {
+        input.gesture = 'PINCH';
+        onPrimaryPress(e.clientX, e.clientY);
+      } else if (game.state === CONFIG.states.HOOKSET) {
+        // Emergency tap fallback allowed even in Camera Mode
+        triggerHooksetAttempt();
+      }
+    });
+
+    window.addEventListener('pointermove', e => {
+      if (input.cameraMode) return;
+      input.x = e.clientX;
+      input.y = e.clientY;
+    });
+
+    window.addEventListener('pointerup', e => {
+      if (e.button === 2) {
+        input.rightButtonDown = false;
+        return;
+      }
+      if (!input.pointerDown) return;
+      input.pointerDown = false;
+      if (!input.cameraMode) {
+        input.gesture = 'OPEN_PALM';
+        onPrimaryRelease();
+      }
+    });
+
+    // Keyboard accessibility fallback
+    window.addEventListener('keydown', e => {
+      if (e.code === 'Space' || e.code === 'Enter') {
+        audio.unlock();
+        if (!ui.catchModal.classList.contains('hidden')) {
+          e.preventDefault();
+          closeCatchModal();
+          return;
+        }
+        if (game.modalOpen) return;
+
+        if (e.code === 'Space' && !input.keySpaceDown) {
+          e.preventDefault();
+          input.keySpaceDown = true;
+
+          if (game.state === CONFIG.states.BAITING) {
+            audio.playBaitClick();
+            addSparkles(game.hookPos.x, game.hookPos.y, '#fde2a8', 12);
+            enterState(CONFIG.states.CASTING);
+          } else if (game.state === CONFIG.states.CASTING && !game.isFlying) {
+            game.pullingSlingshot = true;
+            audio.playBaitClick();
+          } else if (game.state === CONFIG.states.JIGGING) {
+            performJigRipple();
+          } else if (game.state === CONFIG.states.HOOKSET) {
+            triggerHooksetAttempt();
+          }
+        }
+      } else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+        if (game.state === CONFIG.states.JIGGING) performJigRipple();
+      } else if (e.code === 'ArrowLeft') {
+        input.keyAimOffset = clamp(input.keyAimOffset - 28, -viewW * 0.35, viewW * 0.35);
+      } else if (e.code === 'ArrowRight') {
+        input.keyAimOffset = clamp(input.keyAimOffset + 28, -viewW * 0.35, viewW * 0.35);
+      }
+    });
+
+    window.addEventListener('keyup', e => {
+      if (e.code === 'Space') {
+        input.keySpaceDown = false;
+        if (game.state === CONFIG.states.CASTING && game.pullingSlingshot) {
+          onPrimaryRelease();
+        }
+      }
+    });
+
+    // =========================================================================
+    // 11. MEDIAPIPE HANDLANDMARKER v0.10.14 + PiP PREVIEW MODULE
+    // =========================================================================
+    const handTracker = {
+      landmarker: null,
+      loading: false,
+      stream: null,
+      lastVideoTime: -1,
+      pipCollapsed: false,
+      pinchLatched: false
+    };
+
+    const HAND_CONNECTIONS = [
+      [0,1],[1,2],[2,3],[3,4],
+      [0,5],[5,6],[6,7],[7,8],
+      [5,9],[9,10],[10,11],[11,12],
+      [9,13],[13,14],[14,15],[15,16],
+      [13,17],[17,18],[18,19],[19,20],[0,17]
+    ];
+
+    async function enableCameraMode() {
+      if (handTracker.loading) return;
+      audio.unlock();
+      handTracker.loading = true;
+      ui.pipContainer.classList.remove('hidden');
+      ui.pipContainer.classList.add('flex');
+      ui.pipLoader.classList.remove('hidden');
+      ui.pipLoaderText.textContent = 'Meminta izin kamera...';
+      ui.gestureBadge.textContent = 'MEMUAT...';
+
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Browser tidak mendukung akses kamera.');
+        }
+
+        handTracker.stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        ui.webcamVideo.srcObject = handTracker.stream;
+        await ui.webcamVideo.play();
+
+        if (!handTracker.landmarker) {
+          ui.pipLoaderText.textContent = 'Memuat HandLandmarker v0.10.14...';
+          const visionModule = await import(CONFIG.handTracking.cdnModuleUrl);
+          const { FilesetResolver, HandLandmarker } = visionModule;
+
+          const vision = await FilesetResolver.forVisionTasks(CONFIG.handTracking.wasmRootUrl);
+
+          try {
+            handTracker.landmarker = await HandLandmarker.createFromOptions(vision, {
+              baseOptions: {
+                modelAssetPath: CONFIG.handTracking.modelAssetUrl,
+                delegate: 'GPU'
+              },
+              runningMode: 'VIDEO',
+              numHands: 1
+            });
+          } catch (_) {
+            // Automatic fallback to CPU delegate per specification
+            handTracker.landmarker = await HandLandmarker.createFromOptions(vision, {
+              baseOptions: {
+                modelAssetPath: CONFIG.handTracking.modelAssetUrl,
+                delegate: 'CPU'
+              },
+              runningMode: 'VIDEO',
+              numHands: 1
+            });
+          }
+        }
+
+        ui.pipLoader.classList.add('hidden');
+        input.cameraMode = true;
+        handTracker.loading = false;
+        updateModeButtonUI();
+        setBannerForState(game.state);
+        showToast('Mode Kamera Aktif! Posisikan satu tangan di depan kamera.');
+      } catch (err) {
+        handTracker.loading = false;
+        disableCameraMode();
+        showToast(`Gagal mengaktifkan kamera: ${err.message || 'Izin ditolak'}`);
+      }
+    }
+
+    function disableCameraMode() {
+      input.cameraMode = false;
+      input.handVisible = false;
+      handTracker.pinchLatched = false;
+      if (handTracker.stream) {
+        handTracker.stream.getTracks().forEach(t => t.stop());
+        handTracker.stream = null;
+      }
+      ui.webcamVideo.srcObject = null;
+      ui.pipContainer.classList.add('hidden');
+      ui.pipContainer.classList.remove('flex');
+      updateModeButtonUI();
+      setBannerForState(game.state);
+    }
+
+    function updateModeButtonUI() {
+      const fallbackName = isTouchDevice ? 'Mode Sentuh' : 'Mode Mouse';
+      if (input.cameraMode) {
+        ui.modeLabel.textContent = 'Mode Kamera';
+        ui.modeDot.className = 'w-2 h-2 rounded-full bg-amber-300 animate-pulse';
+      } else {
+        ui.modeLabel.textContent = fallbackName;
+        ui.modeDot.className = 'w-2 h-2 rounded-full bg-emerald-300';
+      }
+    }
+    updateModeButtonUI();
+
+    function processWebcamFrame(nowMs) {
+      if (!input.cameraMode || !handTracker.landmarker) return;
+      const video = ui.webcamVideo;
+      if (video.readyState < 2 || video.currentTime === handTracker.lastVideoTime) return;
+      handTracker.lastVideoTime = video.currentTime;
+
+      const results = handTracker.landmarker.detectForVideo(video, nowMs);
+      const oCanvas = ui.pipOverlayCanvas;
+      if (oCanvas.width !== video.videoWidth || oCanvas.height !== video.videoHeight) {
+        oCanvas.width = video.videoWidth || 320;
+        oCanvas.height = video.videoHeight || 240;
+      }
+      const oCtx = oCanvas.getContext('2d');
+      oCtx.clearRect(0, 0, oCanvas.width, oCanvas.height);
+
+      if (!results.landmarks || results.landmarks.length === 0) {
+        input.handVisible = false;
+        ui.gestureBadge.textContent = 'CARI TANGAN';
+        ui.pipStatusDot.className = 'w-2 h-2 rounded-full bg-rose-400';
+        return;
+      }
+
+      input.handVisible = true;
+      ui.pipStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      const lm = results.landmarks[0];
+
+      // Draw mirrored skeleton overlay on PiP canvas
+      oCtx.save();
+      oCtx.strokeStyle = 'rgba(253, 226, 168, 0.85)';
+      oCtx.lineWidth = 2.2;
+      HAND_CONNECTIONS.forEach(([a, b]) => {
+        oCtx.beginPath();
+        oCtx.moveTo((1 - lm[a].x) * oCanvas.width, lm[a].y * oCanvas.height);
+        oCtx.lineTo((1 - lm[b].x) * oCanvas.width, lm[b].y * oCanvas.height);
+        oCtx.stroke();
+      });
+      lm.forEach((pt, idx) => {
+        oCtx.fillStyle = (idx === 4 || idx === 8) ? '#ff758f' : '#b8e0d2';
+        oCtx.beginPath();
+        oCtx.arc((1 - pt.x) * oCanvas.width, pt.y * oCanvas.height, (idx === 4 || idx === 8) ? 4.2 : 2.8, 0, Math.PI * 2);
+        oCtx.fill();
+      });
+      oCtx.restore();
+
+      // Pinch anchor stabilization: 0.42 * L8 + 0.42 * L4 + 0.16 * L5 (mirrored X)
+      const rawAnchorX = 1 - (0.42 * lm[8].x + 0.42 * lm[4].x + 0.16 * lm[5].x);
+      const rawAnchorY = 0.42 * lm[8].y + 0.42 * lm[4].y + 0.16 * lm[5].y;
+
+      // Desk comfort zone remapping
+      const [xMin, xMax] = CONFIG.handTracking.xDomain;
+      const [yMin, yMax] = CONFIG.handTracking.yDomain;
+      const normX = clamp((rawAnchorX - xMin) / (xMax - xMin), 0, 1);
+      const normY = clamp((rawAnchorY - yMin) / (yMax - yMin), 0, 1);
+
+      // EMA Signal Smoothing
+      input.x = lerp(input.x, normX * viewW, 0.34);
+      input.y = lerp(input.y, normY * viewH, 0.34);
+
+      // Gesture classification normalized by palm size (L0 -> L9)
+      const palmSize = Math.max(0.04, hypot(lm[9].x - lm[0].x, lm[9].y - lm[0].y));
+      const dThumbIndexTip = hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / palmSize;
+      const dThumbIndexPad = hypot(lm[4].x - lm[7].x, lm[4].y - lm[7].y) / palmSize;
+      const minPinchDist = Math.min(dThumbIndexTip, dThumbIndexPad);
+
+      if (!handTracker.pinchLatched && minPinchDist < CONFIG.handTracking.pinchEnterRatio) {
+        handTracker.pinchLatched = true;
+      } else if (handTracker.pinchLatched && minPinchDist > CONFIG.handTracking.pinchExitRatio) {
+        handTracker.pinchLatched = false;
+      }
+
+      const tipIndices = [8, 12, 16, 20];
+      let extendedCount = 0;
+      let curledCount = 0;
+      tipIndices.forEach(idx => {
+        const ratio = hypot(lm[idx].x - lm[0].x, lm[idx].y - lm[0].y) / palmSize;
+        if (ratio > CONFIG.handTracking.openPalmExtensionRatio) extendedCount++;
+        if (ratio < 1.22) curledCount++;
+      });
+      const indexCurledToMcp = (hypot(lm[8].x - lm[5].x, lm[8].y - lm[5].y) / palmSize) < 0.78;
+
+      let detected = 'SIAGA';
+      const isFist = (curledCount === 4 && indexCurledToMcp);
+
+      if (isFist && (game.state === CONFIG.states.HOOKSET || !handTracker.pinchLatched || curledCount === 4)) {
+        detected = 'FIST';
+        handTracker.pinchLatched = false;
+      } else if (handTracker.pinchLatched) {
+        detected = 'PINCH';
+      } else if (extendedCount >= 3) {
+        detected = 'OPEN_PALM';
+      }
+
+      if (game.state === CONFIG.states.REELING && game.reelingActiveFrame) {
+        ui.gestureBadge.textContent = 'MEMUTAR';
+      } else {
+        const labels = {
+          OPEN_PALM: 'TERBUKA',
+          PINCH: 'MENCUBIT',
+          FIST: 'MENGEPAL',
+          SIAGA: 'SIAGA'
+        };
+        ui.gestureBadge.textContent = labels[detected] || 'SIAGA';
+      }
+
+      // Trigger discrete state interactions from camera gestures
+      input.prevIsPinching = input.isPinching;
+      input.isPinching = (detected === 'PINCH');
+
+      if (!ui.catchModal.classList.contains('hidden')) {
+        if (input.isPinching && !input.prevIsPinching) {
+          closeCatchModal();
+        }
+      } else if (!game.modalOpen) {
+        if (input.isPinching && !input.prevIsPinching) {
+          onPrimaryPress(input.x, input.y);
+        } else if (!input.isPinching && input.prevIsPinching) {
+          onPrimaryRelease();
+        }
+
+        if (detected === 'FIST' && game.state === CONFIG.states.HOOKSET) {
+          triggerHooksetAttempt();
+        }
+      }
+
+      input.prevGesture = input.gesture;
+      input.gesture = detected;
+    }
+
+    // =========================================================================
+    // 12. UI BUTTON EVENT LISTENERS
+    // =========================================================================
+    ui.btnInputMode.addEventListener('click', () => {
+      if (input.cameraMode || handTracker.loading) {
+        disableCameraMode();
+      } else {
+        enableCameraMode();
+      }
+    });
+
+    ui.btnTogglePip.addEventListener('click', () => {
+      handTracker.pipCollapsed = !handTracker.pipCollapsed;
+      if (handTracker.pipCollapsed) {
+        ui.pipViewport.classList.add('hidden');
+        ui.btnTogglePip.textContent = 'Buka';
+      } else {
+        ui.pipViewport.classList.remove('hidden');
+        ui.btnTogglePip.textContent = 'Lipat';
+      }
+    });
+
+    ui.btnAudio.addEventListener('click', () => {
+      audio.unlock();
+      audio.muted = !audio.muted;
+      ui.btnAudio.textContent = audio.muted ? '🔇' : '🔊';
+      showToast(audio.muted ? 'Suara dimatikan' : 'Suara sintetis aktif');
+    });
+
+    function downloadStandaloneHtml() {
+      const blob = new Blob([PRISTINE_HTML_SNAPSHOT], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'cozy-desk-angler-v1.2.0.html';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast('Mengunduh salinan HTML mandiri...');
+    }
+    ui.btnDownload.addEventListener('click', downloadStandaloneHtml);
+    ui.btnDownloadMobile.addEventListener('click', downloadStandaloneHtml);
+
+    ui.btnFullscreen.addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (_) {
+        showToast('Layar penuh tidak didukung di tampilan ini');
+      }
+    });
+
+    ui.btnCloseCatch.addEventListener('click', closeCatchModal);
+
+    ui.btnCatalog.addEventListener('click', () => {
+      audio.playBaitClick();
+      renderCatalogModal();
+      game.modalOpen = true;
+      ui.catalogModal.classList.remove('hidden');
+      ui.catalogModal.classList.add('flex');
+    });
+
+    ui.btnCloseCatalog.addEventListener('click', () => {
+      audio.playBaitClick();
+      ui.catalogModal.classList.add('hidden');
+      ui.catalogModal.classList.remove('flex');
+      game.modalOpen = false;
+    });
+
+    ui.btnResetSave.addEventListener('click', () => {
+      saveData = createDefaultSave();
+      persistSaveData(saveData);
+      updateScoreUI();
+      renderCatalogModal();
+      showToast('Data jurnal & skor berhasil direset.');
+    });
+
+    // =========================================================================
+    // 13. MAIN SIMULATION UPDATE LOOP
+    // =========================================================================
+    function updateSimulation(dt) {
+      game.time += dt;
+
+      // Vertical cursor velocity tracking (for 3_JIGGING)
+      const rawVy = (input.y - input.prevY) / Math.max(dt, 0.001);
+      input.vy = lerp(input.vy, rawVy, 0.45);
+      input.prevY = input.y;
+
+      // Ambient clouds
+      env.clouds.forEach(c => {
+        c.x += c.speed * dt;
+        if (c.x - c.w > viewW) c.x = -c.w;
+      });
+
+      // Ambient fireflies
+      env.fireflies.forEach(f => {
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        if (f.x < 10 || f.x > viewW - 10) f.vx *= -1;
+        if (f.y < viewH * 0.14 || f.y > viewH * 0.92) f.vy *= -1;
+      });
+
+      // Water ripples & particles
+      for (let i = env.ripples.length - 1; i >= 0; i--) {
+        const rp = env.ripples[i];
+        rp.r += 48 * dt;
+        rp.alpha = 1 - rp.r / rp.maxR;
+        if (rp.alpha <= 0) env.ripples.splice(i, 1);
+      }
+
+      for (let i = env.particles.length - 1; i >= 0; i--) {
+        const p = env.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 180 * dt;
+        p.life -= p.decay * dt;
+        if (p.life <= 0) env.particles.splice(i, 1);
+      }
+
+      // Underwater fish silhouettes AI
+      env.silhouettes.forEach(s => {
+        s.tailPhase += dt * (5 + s.interest * 0.08);
+        const minY = waterY + 34;
+        const maxY = viewH * 0.75;
+
+        if (game.state === CONFIG.states.JIGGING && s.interest > 18) {
+          const desired = Math.atan2(game.bobberPos.y - s.y, game.bobberPos.x - s.x);
+          const diff = Math.atan2(Math.sin(desired - s.angle), Math.cos(desired - s.angle));
+          s.angle += diff * Math.min(1, dt * 3.8);
+          const chaseSpeed = s.speed * (1 + (s.interest / 100) * 1.15);
+          s.x += Math.cos(s.angle) * chaseSpeed * dt;
+          s.y += Math.sin(s.angle) * chaseSpeed * dt;
+
+          const dBobber = hypot(s.x - game.bobberPos.x, s.y - game.bobberPos.y);
+          if (s.interest >= CONFIG.params.jigging.biteInterestThreshold && dBobber <= CONFIG.params.jigging.biteDistancePx) {
+            game.hookedSpecies = s.species;
+            enterState(CONFIG.states.HOOKSET);
+          }
+        } else {
+          s.turnTimer -= dt;
+          if (s.turnTimer <= 0) {
+            s.turnTimer = rand(1.6, 4.2);
+            s.angle += rand(-1.1, 1.1);
+          }
+          s.x += Math.cos(s.angle) * s.speed * dt;
+          s.y += Math.sin(s.angle) * s.speed * 0.55 * dt;
+          s.interest = Math.max(0, s.interest - 3.5 * dt);
+        }
+
+        if (s.x < 40) { s.x = 40; s.angle = 0; }
+        if (s.x > viewW - 40) { s.x = viewW - 40; s.angle = Math.PI; }
+        if (s.y < minY) { s.y = minY; s.angle = Math.abs(s.angle); }
+        if (s.y > maxY) { s.y = maxY; s.angle = -Math.abs(s.angle); }
+      });
+
+      // Swinging hook position for Baiting & Casting
+      const swingX = Math.sin(game.time * 1.8) * 10;
+      const swingY = Math.cos(game.time * 3.2) * 3;
+      game.hookPos.x = game.hookRest.x + swingX;
+      game.hookPos.y = game.hookRest.y + swingY;
+
+      // STATE 1: BAITING
+      if (game.state === CONFIG.states.BAITING) {
+        if (game.draggingBait) {
+          const dHook = hypot(input.x - game.hookPos.x, input.y - game.hookPos.y);
+          if (dHook <= getSnapRadius()) {
+            const mag = CONFIG.params.baiting.magneticLerpFactor;
+            game.baitPos.x = lerp(game.baitPos.x, game.hookPos.x, mag);
+            game.baitPos.y = lerp(game.baitPos.y, game.hookPos.y, mag);
+            if (!game.baitSnappedPreview) {
+              game.baitSnappedPreview = true;
+              audio.playBaitClick();
+              triggerHaptic(10);
+            }
+          } else {
+            game.baitSnappedPreview = false;
+            game.baitPos.x = lerp(game.baitPos.x, input.x, 0.55);
+            game.baitPos.y = lerp(game.baitPos.y, input.y, 0.55);
+          }
+        } else {
+          game.baitPos.x = lerp(game.baitPos.x, game.baitBox.x, 0.25);
+          game.baitPos.y = lerp(game.baitPos.y, game.baitBox.y, 0.25);
+        }
+      }
+
+      // STATE 2: CASTING
+      else if (game.state === CONFIG.states.CASTING) {
+        if (game.pullingSlingshot && !game.isFlying) {
+          let rawPullX, rawPullY;
+          if (input.keySpaceDown) {
+            const osc = (Math.sin(game.time * 3.4 - Math.PI / 2) + 1) * 0.5;
+            rawPullX = 0;
+            rawPullY = lerp(28, CONFIG.params.casting.maxPullDistancePx, osc);
+          } else {
+            rawPullX = input.x - game.hookRest.x;
+            rawPullY = input.y - game.hookRest.y;
+          }
+          const res = computeSlingshotTarget(rawPullX, rawPullY);
+          game.pullVec.x = res.clampedX;
+          game.pullVec.y = res.clampedY;
+          game.launchPower = res.ratio;
+          game.targetPos.x = res.targetX;
+          game.targetPos.y = res.targetY;
+          game.hookPos.x = game.hookRest.x + res.clampedX;
+          game.hookPos.y = game.hookRest.y + res.clampedY;
+        } else if (game.isFlying) {
+          game.flightProgress += dt * CONFIG.params.casting.flightSpeedMultiplier;
+          const t = clamp(game.flightProgress, 0, 1);
+          const arcH = CONFIG.params.casting.parabolicArcHeightPx * (0.45 + 0.55 * game.launchPower);
+          game.bobberPos.x = lerp(game.flightStart.x, game.targetPos.x, t);
+          game.bobberPos.y = lerp(game.flightStart.y, game.targetPos.y, t) - 4 * arcH * t * (1 - t);
+
+          if (t >= 1) {
+            game.isFlying = false;
+            audio.playWaterSplash(1.0);
+            triggerHaptic(22);
+            addRipple(game.bobberPos.x, game.bobberPos.y, 68, 'rgba(255, 255, 255, 0.85)');
+            addSparkles(game.bobberPos.x, game.bobberPos.y, '#eef7f4', 10);
+            enterState(CONFIG.states.JIGGING);
+          }
+        }
+      }
+
+      // STATE 3: JIGGING
+      else if (game.state === CONFIG.states.JIGGING) {
+        game.bobberDip = lerp(game.bobberDip, 0, dt * 8);
+        const [minV, maxV] = CONFIG.params.jigging.validVerticalVelocity;
+        const absVy = Math.abs(input.vy);
+        const activeJigInput = input.cameraMode ? input.handVisible : true;
+
+        if (activeJigInput && absVy >= minV && absVy <= maxV) {
+          const dir = Math.sign(input.vy);
+          if (dir !== 0 && dir !== game.jigDirection) {
+            game.jigDirection = dir;
+            performJigRipple();
+          }
+        }
+      }
+
+      // STATE 4: HOOKSET
+      else if (game.state === CONFIG.states.HOOKSET) {
+        game.hooksetTimer -= dt;
+        if (game.hooksetTimer <= 0) {
+          handleLineFailure('Terlambat menyentak! Ikan melepas umpan.');
+        }
+      }
+
+      // STATE 5: REELING
+      else if (game.state === CONFIG.states.REELING) {
+        const sp = game.hookedSpecies || FISH_CATALOG[0];
+        game.reelingActiveFrame = false;
+
+        // Alternate Calm & Struggling phases
+        game.phaseTimer -= dt;
+        if (game.phaseTimer <= 0) {
+          game.isStruggling = !game.isStruggling;
+          if (game.isStruggling) {
+            game.phaseTimer = rand(sp.struggle_duration_sec[0], sp.struggle_duration_sec[1]);
+            audio.playWaterSplash(0.75);
+            triggerHaptic([30, 20, 30]);
+          } else {
+            game.phaseTimer = rand(sp.struggle_interval_sec[0], sp.struggle_interval_sec[1]);
+          }
+        }
+
+        if (game.isStruggling && Math.random() < dt * 7) {
+          addRipple(game.bobberPos.x + rand(-12, 12), game.bobberPos.y + rand(-6, 6), 44, 'rgba(255, 117, 143, 0.78)');
+        }
+
+        // Measure circular reel rotation delta
+        let deltaAngle = 0;
+        const distToReel = hypot(input.x - game.reelCenter.x, input.y - game.reelCenter.y);
+
+        if (input.keySpaceDown) {
+          deltaAngle = dt * 7.2;
+        } else if (input.cameraMode && input.handVisible) {
+          if (distToReel > 16 && distToReel < game.reelCenter.r * 2.8 && input.gesture !== 'OPEN_PALM') {
+            const curAng = Math.atan2(input.y - game.reelCenter.y, input.x - game.reelCenter.x);
+            if (game.prevPointerReelAngle !== null) {
+              const diff = Math.atan2(Math.sin(curAng - game.prevPointerReelAngle), Math.cos(curAng - game.prevPointerReelAngle));
+              deltaAngle = Math.abs(diff);
+            }
+            game.prevPointerReelAngle = curAng;
+          } else if (input.gesture !== 'OPEN_PALM' && distToReel > 16 && distToReel < game.reelCenter.r * 2.5) {
+            // Even with open hand swirling fast around reel, track circular motion
+            const curAng = Math.atan2(input.y - game.reelCenter.y, input.x - game.reelCenter.x);
+            if (game.prevPointerReelAngle !== null) {
+              const diff = Math.atan2(Math.sin(curAng - game.prevPointerReelAngle), Math.cos(curAng - game.prevPointerReelAngle));
+              if (Math.abs(diff) > 0.045) deltaAngle = Math.abs(diff);
+            }
+            game.prevPointerReelAngle = curAng;
+          } else {
+            game.prevPointerReelAngle = null;
+          }
+        } else if (!input.cameraMode && input.pointerDown && !input.rightButtonDown) {
+          if (distToReel > 12) {
+            const curAng = Math.atan2(input.y - game.reelCenter.y, input.x - game.reelCenter.x);
+            if (game.prevPointerReelAngle !== null) {
+              const diff = Math.atan2(Math.sin(curAng - game.prevPointerReelAngle), Math.cos(curAng - game.prevPointerReelAngle));
+              deltaAngle = Math.abs(diff);
+            }
+            game.prevPointerReelAngle = curAng;
+          }
+        } else {
+          game.prevPointerReelAngle = null;
+        }
+
+        deltaAngle = Math.min(deltaAngle, 0.55);
+
+        if (deltaAngle > 0.008) {
+          game.reelingActiveFrame = true;
+          game.reelAngle += deltaAngle;
+          game.tickAngleAccum += deltaAngle;
+
+          if (game.tickAngleAccum >= CONFIG.params.reeling.reelTickRadians) {
+            game.tickAngleAccum %= CONFIG.params.reeling.reelTickRadians;
+            audio.playReelTick(game.tension / 100);
+            triggerHaptic(7);
+          }
+
+          const turns = deltaAngle / (Math.PI * 2);
+          if (!game.isStruggling) {
+            game.distance -= turns * 4.4 * sp.pull_speed;
+            game.tension += turns * 27 * sp.tension_multiplier;
+          } else {
+            // Reeling during STRUGGLING spikes tension drastically
+            game.distance -= turns * 0.75 * sp.pull_speed;
+            game.tension += turns * 105 * sp.tension_multiplier;
+          }
+        } else {
+          // Cooling down when not spinning the reel
+          const isOpenPalmSlack = input.cameraMode
+            ? (input.gesture === 'OPEN_PALM' || !input.handVisible)
+            : (!input.pointerDown || input.rightButtonDown) && !input.keySpaceDown;
+
+          const baseCool = game.isStruggling
+            ? CONFIG.params.reeling.struggleCoolingRatePerSec
+            : CONFIG.params.reeling.calmCoolingRatePerSec;
+
+          const mult = isOpenPalmSlack ? CONFIG.params.reeling.openPalmCoolingMultiplier : 1.0;
+          game.tension -= baseCool * mult * dt;
+
+          if (game.isStruggling) {
+            game.distance = Math.min(game.maxDistance, game.distance + 0.65 * dt);
+          }
+        }
+
+        game.tension = clamp(game.tension, 0, 100);
+
+        // Move bobber slightly closer toward dock as distance shrinks
+        const progress = 1 - clamp(game.distance / Math.max(1, game.maxDistance), 0, 1);
+        game.bobberPos.y = lerp(waterY + 55, Math.min(viewH * 0.66, game.reelCenter.y - 95), progress);
+
+        if (game.tension >= CONFIG.params.reeling.criticalRed[0]) {
+          audio.playTensionWarning();
+        }
+
+        game.rodShake = game.isStruggling ? Math.sin(game.time * 44) * (4 + (game.tension / 100) * 6) : 0;
+
+        if (game.tension >= CONFIG.params.reeling.maxTensionPercent) {
+          handleLineFailure('Senar Putus! Ketegangan mencapai 100%.');
+        } else if (game.distance <= 0) {
+          game.distance = 0;
+          handleFishCaught();
+        }
+      }
+    }
+
+    // =========================================================================
+    // 14. PROCEDURAL CANVAS 2D RENDERER
+    // =========================================================================
+    function renderScene() {
+      ctx.clearRect(0, 0, viewW, viewH);
+
+      // 1. Sunset Sky Gradient
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, waterY);
+      const sp = CONFIG.visual.skyPalette;
+      skyGrad.addColorStop(0.0, sp[0]);
+      skyGrad.addColorStop(0.28, sp[1]);
+      skyGrad.addColorStop(0.58, sp[2]);
+      skyGrad.addColorStop(0.82, sp[3]);
+      skyGrad.addColorStop(1.0, sp[4]);
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, viewW, waterY + 2);
+
+      // Glowing Setting Sun
+      const sunX = viewW * 0.5;
+      const sunY = waterY - 18;
+      const sunR = Math.min(viewW, viewH) * 0.095;
+      const sunHalo = ctx.createRadialGradient(sunX, sunY, sunR * 0.2, sunX, sunY, sunR * 2.6);
+      sunHalo.addColorStop(0, 'rgba(253, 226, 168, 0.95)');
+      sunHalo.addColorStop(0.45, 'rgba(243, 166, 126, 0.35)');
+      sunHalo.addColorStop(1, 'rgba(243, 166, 126, 0)');
+      ctx.fillStyle = sunHalo;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, sunR * 2.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fff3d6';
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Drifting Pastel Clouds
+      env.clouds.forEach(c => {
+        ctx.fillStyle = 'rgba(253, 226, 168, 0.22)';
+        ctx.beginPath();
+        ctx.roundRect(c.x, c.y, c.w, c.h, c.h * 0.5);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(c.x + c.w * 0.32, c.y, c.h * 0.55, 0, Math.PI * 2);
+        ctx.arc(c.x + c.w * 0.62, c.y + 2, c.h * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Distant Pastel Mountains Silhouette
+      ctx.fillStyle = '#473666';
+      ctx.beginPath();
+      ctx.moveTo(0, waterY);
+      for (let x = 0; x <= viewW; x += 40) {
+        const mh = Math.sin(x * 0.008) * 24 + Math.cos(x * 0.019) * 14 + 28;
+        ctx.lineTo(x, waterY - mh);
+      }
+      ctx.lineTo(viewW, waterY);
+      ctx.closePath();
+      ctx.fill();
+
+      // 2. Sunset Lake Water Gradient
+      const waterGrad = ctx.createLinearGradient(0, waterY, 0, viewH);
+      const wp = CONFIG.visual.waterPalette;
+      waterGrad.addColorStop(0.0, wp[0]);
+      waterGrad.addColorStop(0.26, wp[1]);
+      waterGrad.addColorStop(0.64, wp[2]);
+      waterGrad.addColorStop(1.0, wp[3]);
+      ctx.fillStyle = waterGrad;
+      ctx.fillRect(0, waterY, viewW, viewH - waterY);
+
+      // Shimmering Sun Reflection on Water
+      ctx.fillStyle = 'rgba(253, 226, 168, 0.28)';
+      for (let i = 0; i < 14; i++) {
+        const ry = waterY + 8 + i * 13 + i * i * 0.6;
+        if (ry > viewH * 0.75) break;
+        const rw = (sunR * 1.7) * (1 - i * 0.05) + Math.sin(game.time * 2.4 + i) * 12;
+        const rx = sunX - rw * 0.5 + Math.cos(game.time * 1.7 + i * 0.8) * 6;
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, Math.max(12, rw), 3.2, 2);
+        ctx.fill();
+      }
+
+      // 3. Underwater Fish Silhouettes
+      env.silhouettes.forEach(s => {
+        if (game.state === CONFIG.states.REELING && s.species === game.hookedSpecies) return;
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        const facingLeft = Math.cos(s.angle) < 0;
+        const wobble = Math.sin(s.tailPhase) * 0.06;
+        ctx.rotate(wobble);
+        drawFishIllustration(ctx, s.species, 0, 0, s.scale, facingLeft, 0.34, true);
+
+        // Interest indicator ring during Jigging
+        if (game.state === CONFIG.states.JIGGING && s.interest > 5) {
+          const pct = clamp(s.interest / CONFIG.params.jigging.biteInterestThreshold, 0, 1);
+          ctx.strokeStyle = pct > 0.75 ? '#fde2a8' : 'rgba(253, 226, 168, 0.55)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, -18, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+
+      // 4. Floating Lily Pads
+      env.lilyPads.forEach(lp => {
+        const bob = Math.sin(game.time * 1.6 + lp.phase) * 2.5;
+        ctx.save();
+        ctx.translate(lp.x, lp.y + bob);
+        ctx.fillStyle = '#4e7a6b';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, lp.rx, lp.ry, 0, lp.notchAngle + 0.35, lp.notchAngle + Math.PI * 2 - 0.1);
+        ctx.lineTo(0, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        if (lp.hasFlower) {
+          ctx.fillStyle = '#ffb5c2';
+          for (let p = 0; p < 5; p++) {
+            ctx.beginPath();
+            ctx.ellipse((p - 2) * 3, -5, 4, 7, (p - 2) * 0.28, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      });
+
+      // 5. Water Ripples
+      env.ripples.forEach(rp => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, rp.alpha);
+        ctx.strokeStyle = rp.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.42, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // 6. Cozy Wooden Desk / Dock Edge at Bottom
+      const dockH = 42;
+      const dockGrad = ctx.createLinearGradient(0, viewH - dockH, 0, viewH);
+      dockGrad.addColorStop(0, '#4a353b');
+      dockGrad.addColorStop(1, '#2b1e26');
+      ctx.fillStyle = dockGrad;
+      ctx.fillRect(0, viewH - dockH, viewW, dockH);
+      ctx.strokeStyle = 'rgba(253, 226, 168, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, viewH - dockH);
+      ctx.lineTo(viewW, viewH - dockH);
+      ctx.stroke();
+
+      // 7. Dynamic Bending Bamboo Fishing Rod & Line
+      drawBambooRodAndLine();
+
+      // 8. State-Specific Interactive Elements
+      if (game.state === CONFIG.states.BAITING) {
+        drawBaitingStage();
+      } else if (game.state === CONFIG.states.CASTING) {
+        drawCastingStage();
+      } else if (game.state === CONFIG.states.JIGGING) {
+        drawBobber(false);
+      } else if (game.state === CONFIG.states.HOOKSET) {
+        drawBobber(true);
+        drawHooksetCountdown();
+      } else if (game.state === CONFIG.states.REELING) {
+        drawBobber(game.isStruggling);
+        drawReelingHUDAndWheel();
+      }
+
+      // 9. Swaying Foreground Reeds
+      env.reeds.forEach(r => {
+        const sway = Math.sin(game.time * 1.9 + r.phase) * 16;
+        const tipX = r.x + sway;
+        const tipY = r.baseY - r.height;
+        ctx.strokeStyle = '#24233d';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(r.x, r.baseY);
+        ctx.quadraticCurveTo(r.x + sway * 0.35, r.baseY - r.height * 0.5, tipX, tipY);
+        ctx.stroke();
+
+        if (r.hasCattail) {
+          ctx.strokeStyle = '#5c3c42';
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.moveTo(r.x + sway * 0.72, r.baseY - r.height * 0.76);
+          ctx.lineTo(r.x + sway * 0.88, r.baseY - r.height * 0.91);
+          ctx.stroke();
+        }
+      });
+
+      // 10. Sparkles & Glowing Fireflies
+      env.particles.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = clamp(p.life, 0, 1);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      env.fireflies.forEach(f => {
+        const pulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(game.time * 3.1 + f.phase));
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        const fg = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.radius * 4.5);
+        fg.addColorStop(0, '#fff7cc');
+        fg.addColorStop(0.4, 'rgba(253, 226, 168, 0.55)');
+        fg.addColorStop(1, 'rgba(253, 226, 168, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.radius * 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // 11. Virtual Stabilized Hand Cursor (when Camera Mode active)
+      if (input.cameraMode && input.handVisible) {
+        ctx.save();
+        ctx.translate(input.x, input.y);
+        ctx.strokeStyle = input.isPinching ? '#ff758f' : '#fde2a8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, input.isPinching ? 11 : 16, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = input.isPinching ? 'rgba(255, 117, 143, 0.35)' : 'rgba(253, 226, 168, 0.2)';
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawBambooRodAndLine() {
+      const baseX = game.rodBase.x;
+      const baseY = game.rodBase.y;
+
+      let flexX = 0;
+      let flexY = 0;
+      let anchorEnd = { x: game.hookPos.x, y: game.hookPos.y };
+
+      if (game.state === CONFIG.states.CASTING) {
+        if (game.isFlying) {
+          anchorEnd = { x: game.bobberPos.x, y: game.bobberPos.y };
+        } else {
+          flexX = game.pullVec.x * 0.22;
+          flexY = game.pullVec.y * 0.22;
+          anchorEnd = { x: game.hookPos.x, y: game.hookPos.y };
+        }
+      } else if (game.state === CONFIG.states.JIGGING) {
+        flexY = game.bobberDip * 1.8;
+        anchorEnd = { x: game.bobberPos.x, y: game.bobberPos.y + game.bobberDip };
+      } else if (game.state === CONFIG.states.HOOKSET) {
+        flexY = 38;
+        flexX = -22;
+        anchorEnd = { x: game.bobberPos.x, y: game.bobberPos.y + 12 };
+      } else if (game.state === CONFIG.states.REELING) {
+        const tRatio = game.tension / 100;
+        flexY = 18 + tRatio * 52 + game.rodShake;
+        flexX = -15 - tRatio * 34 + game.rodShake * 0.5;
+        anchorEnd = { x: game.bobberPos.x, y: game.bobberPos.y };
+      }
+
+      const idleSway = Math.sin(game.time * 1.5) * 4;
+      const tipX = clamp(viewW * 0.57 + flexX, 90, viewW - 70);
+      const tipY = clamp(viewH * 0.26 + flexY + idleSway, 80, viewH * 0.62);
+      game.rodTip.x = tipX;
+      game.rodTip.y = tipY;
+
+      const ctrlX = lerp(baseX, tipX, 0.45) + 28;
+      const ctrlY = lerp(baseY, tipY, 0.58) - 45;
+
+      // Fishing Line
+      ctx.save();
+      ctx.strokeStyle = (game.state === CONFIG.states.REELING && game.tension >= 78)
+        ? '#ff758f'
+        : 'rgba(255, 248, 231, 0.78)';
+      ctx.lineWidth = game.state === CONFIG.states.REELING ? 1.8 : 1.4;
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      const taut = (game.state === CONFIG.states.REELING || game.state === CONFIG.states.HOOKSET);
+      if (taut) {
+        ctx.lineTo(anchorEnd.x, anchorEnd.y);
+      } else {
+        const midX = (tipX + anchorEnd.x) * 0.5;
+        const midY = Math.max(tipY, anchorEnd.y) * 0.55 + (tipY + anchorEnd.y) * 0.25;
+        ctx.quadraticCurveTo(midX, midY, anchorEnd.x, anchorEnd.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Segmented Bamboo Rod
+      const segments = 6;
+      let prevPt = { x: baseX, y: baseY };
+      for (let i = 1; i <= segments; i++) {
+        const t = i / segments;
+        const inv = 1 - t;
+        const px = inv * inv * baseX + 2 * inv * t * ctrlX + t * t * tipX;
+        const py = inv * inv * baseY + 2 * inv * t * ctrlY + t * t * tipY;
+
+        ctx.strokeStyle = i % 2 === 0 ? '#c89b62' : '#b5844e';
+        ctx.lineWidth = lerp(12, 2.8, t);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(prevPt.x, prevPt.y);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+
+        // Bamboo node ring
+        if (i < segments) {
+          ctx.fillStyle = '#785233';
+          ctx.beginPath();
+          ctx.arc(px, py, lerp(6.2, 2.2, t), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        prevPt = { x: px, y: py };
+      }
+    }
+
+    function drawHookShape(x, y, hasBait = false) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Metal hook J-curve
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(0, 8);
+      ctx.arc(-7, 8, 7, 0, Math.PI, false);
+      ctx.lineTo(-14, 3);
+      ctx.stroke();
+
+      // Hook eyelet
+      ctx.beginPath();
+      ctx.arc(0, -16, 3, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (hasBait) {
+        ctx.fillStyle = '#f28482';
+        ctx.strokeStyle = '#fde2a8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(-6, 11, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawBaitingStage() {
+      const bx = game.baitBox.x;
+      const by = game.baitBox.y;
+      const br = game.baitBox.r;
+
+      // Dashed guide curve from Bait Box to Hook
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = 'rgba(253, 226, 168, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(bx + br, by - 10);
+      ctx.quadraticCurveTo((bx + game.hookPos.x) * 0.5, Math.min(by, game.hookPos.y) - 36, game.hookPos.x - 18, game.hookPos.y);
+      ctx.stroke();
+      ctx.restore();
+
+      // Magnetic snap radius halo around hook
+      const snapR = getSnapRadius();
+      ctx.save();
+      ctx.strokeStyle = game.baitSnappedPreview ? 'rgba(184, 224, 210, 0.85)' : 'rgba(253, 226, 168, 0.25)';
+      ctx.fillStyle = game.baitSnappedPreview ? 'rgba(184, 224, 210, 0.16)' : 'rgba(253, 226, 168, 0.05)';
+      ctx.lineWidth = game.baitSnappedPreview ? 2.5 : 1.5;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.arc(game.hookPos.x, game.hookPos.y, snapR * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Swinging bare hook
+      drawHookShape(game.hookPos.x, game.hookPos.y, false);
+
+      // Cozy Wooden Bait Box
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.fillStyle = '#5e3f3c';
+      ctx.strokeStyle = '#fde2a8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-br, -br * 0.78, br * 2, br * 1.56, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bait pellets inside box
+      const pellets = [[-14, -4], [12, -6], [-2, 8], [15, 9], [-16, 10]];
+      pellets.forEach(([px, py]) => {
+        ctx.fillStyle = '#f28482';
+        ctx.beginPath();
+        ctx.arc(px, py, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.fillStyle = '#fde2a8';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('KOTAK UMPAN', 0, br * 0.78 + 16);
+      ctx.restore();
+
+      // Dragged bait pellet
+      if (game.draggingBait) {
+        ctx.save();
+        ctx.fillStyle = '#ff758f';
+        ctx.strokeStyle = '#fff3d6';
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = '#fde2a8';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(game.baitPos.x, game.baitPos.y, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawCastingStage() {
+      if (game.isFlying) {
+        drawBobber(false);
+        return;
+      }
+
+      const ax = game.hookRest.x;
+      const ay = game.hookRest.y;
+
+      // Slingshot anchor boundary ring
+      ctx.save();
+      ctx.strokeStyle = 'rgba(253, 226, 168, 0.25)';
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      ctx.arc(ax, ay, 42, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      if (game.pullingSlingshot) {
+        // Elastic slingshot bands
+        ctx.save();
+        ctx.strokeStyle = '#fde2a8';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(ax - 28, ay);
+        ctx.lineTo(game.hookPos.x, game.hookPos.y);
+        ctx.lineTo(ax + 28, ay);
+        ctx.stroke();
+        ctx.restore();
+
+        // Parabolic dotted trajectory preview & water landing ring
+        if (game.launchPower >= CONFIG.params.casting.minLaunchPowerRatio) {
+          const arcH = CONFIG.params.casting.parabolicArcHeightPx * (0.45 + 0.55 * game.launchPower);
+          ctx.save();
+          ctx.fillStyle = '#fde2a8';
+          for (let i = 1; i <= 14; i++) {
+            const t = i / 15;
+            const px = lerp(game.hookPos.x, game.targetPos.x, t);
+            const py = lerp(game.hookPos.y, game.targetPos.y, t) - 4 * arcH * t * (1 - t);
+            ctx.globalAlpha = 1 - t * 0.55;
+            ctx.beginPath();
+            ctx.arc(px, py, 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Pulsing target ring on lake surface
+          const pulse = 1 + Math.sin(game.time * 8) * 0.12;
+          ctx.globalAlpha = 0.9;
+          ctx.strokeStyle = '#b8e0d2';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(game.targetPos.x, game.targetPos.y, 26 * pulse, 11 * pulse, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Power percentage pill
+        ctx.save();
+        ctx.fillStyle = 'rgba(38, 41, 71, 0.85)';
+        ctx.beginPath();
+        ctx.roundRect(game.hookPos.x - 34, game.hookPos.y + 24, 68, 22, 8);
+        ctx.fill();
+        ctx.fillStyle = game.launchPower >= CONFIG.params.casting.minLaunchPowerRatio ? '#b8e0d2' : '#f28482';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`Daya ${Math.round(game.launchPower * 100)}%`, game.hookPos.x, game.hookPos.y + 39);
+        ctx.restore();
+      } else {
+        // Pull down hint arrow
+        const bounce = Math.sin(game.time * 4) * 5;
+        ctx.save();
+        ctx.fillStyle = 'rgba(253, 226, 168, 0.8)';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('↓ Tarik Ketapel ke Bawah', ax, ay + 46 + bounce);
+        ctx.restore();
+      }
+
+      drawHookShape(game.hookPos.x, game.hookPos.y, true);
+    }
+
+    function drawBobber(submerged = false) {
+      const bobY = game.bobberPos.y + (submerged ? 9 : Math.sin(game.time * 3.4) * 2.5 + game.bobberDip);
+      const bx = game.bobberPos.x + (submerged ? Math.sin(game.time * 35) * 3 : 0);
+
+      ctx.save();
+      ctx.translate(bx, bobY);
+
+      if (!submerged) {
+        // Top half red/coral, bottom half cream pastel bobber
+        ctx.fillStyle = '#fff5eb';
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI, false);
+        ctx.fill();
+
+        ctx.fillStyle = '#ff758f';
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, Math.PI, Math.PI * 2, false);
+        ctx.fill();
+
+        // Bobber antenna tip
+        ctx.strokeStyle = '#fde2a8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -10);
+        ctx.lineTo(0, -19);
+        ctx.stroke();
+      } else {
+        // Submerged ring shadow
+        ctx.fillStyle = 'rgba(255, 117, 143, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 11, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Waterline ripple around bobber
+      ctx.strokeStyle = submerged ? 'rgba(255, 117, 143, 0.85)' : 'rgba(253, 226, 168, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 5, 16, 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawHooksetCountdown() {
+      const ratio = clamp(game.hooksetTimer / CONFIG.params.hookset.reactionWindowSeconds, 0, 1);
+      const bx = game.bobberPos.x;
+      const by = game.bobberPos.y - 10;
+
+      ctx.save();
+      // Shrinking urgency ring
+      ctx.strokeStyle = ratio > 0.35 ? '#fde2a8' : '#ff758f';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(bx, by, 24 + ratio * 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+      ctx.stroke();
+
+      // Callout badge "TARIK!"
+      const scale = 1 + Math.sin(game.time * 24) * 0.08;
+      ctx.translate(bx, by - 48);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = '#ff758f';
+      ctx.beginPath();
+      ctx.roundRect(-48, -18, 96, 34, 12);
+      ctx.fill();
+
+      ctx.fillStyle = '#1d1b33';
+      ctx.font = '900 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('TARIK!', 0, 5);
+      ctx.restore();
+    }
+
+    function drawReelingHUDAndWheel() {
+      const sp = game.hookedSpecies || FISH_CATALOG[0];
+      const rx = game.reelCenter.x;
+      const ry = game.reelCenter.y;
+      const rr = game.reelCenter.r;
+
+      // 1. Tension & Distance Bars (Ergonomically positioned right above Reel Wheel)
+      const panelW = Math.min(340, viewW * 0.88);
+      const panelX = rx - panelW * 0.5;
+      const panelY = Math.max(waterY - 12, ry - rr - 104);
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(30, 32, 58, 0.84)';
+      ctx.strokeStyle = game.isStruggling ? 'rgba(255, 117, 143, 0.7)' : 'rgba(253, 226, 168, 0.28)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(panelX, panelY, panelW, 82, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      // Status Header inside Reeling Panel
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = game.isStruggling ? '#ff758f' : '#b8e0d2';
+      ctx.fillText(
+        game.isStruggling ? '⚠ IKAN MERONTA! Lepas / Ulur Senar!' : `● Ikan Tenang • Putar Roda Reel`,
+        panelX + 14,
+        panelY + 19
+      );
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#fde2a8';
+      ctx.fillText(`${game.distance.toFixed(1)} m`, panelX + panelW - 14, panelY + 19);
+
+      // Tension Bar Track (with 3 zone markers: 0-54 green, 55-77 yellow, 78-100 red)
+      const barX = panelX + 14;
+      const barW = panelW - 28;
+      const tBarY = panelY + 28;
+      ctx.fillStyle = 'rgba(255,255,255,0.1)';
+      ctx.beginPath();
+      ctx.roundRect(barX, tBarY, barW, 13, 6);
+      ctx.fill();
+
+      const tPct = clamp(game.tension / 100, 0, 1);
+      let tColor = '#6ee7b7';
+      if (game.tension >= 78) tColor = '#fb7185';
+      else if (game.tension >= 55) tColor = '#fcd34d';
+
+      ctx.fillStyle = tColor;
+      ctx.beginPath();
+      ctx.roundRect(barX, tBarY, Math.max(6, barW * tPct), 13, 6);
+      ctx.fill();
+
+      // Zone tick lines at 55% and 78%
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.7)';
+      ctx.lineWidth = 1.5;
+      [0.55, 0.78].forEach(z => {
+        ctx.beginPath();
+        ctx.moveTo(barX + barW * z, tBarY);
+        ctx.lineTo(barX + barW * z, tBarY + 13);
+        ctx.stroke();
+      });
+
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 9.5px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`Ketegangan ${Math.round(game.tension)}%`, barX + 6, tBarY + 10);
+
+      // Distance Progress Bar
+      const dBarY = panelY + 52;
+      ctx.fillStyle = 'rgba(255,255,255,0.1)';
+      ctx.beginPath();
+      ctx.roundRect(barX, dBarY, barW, 10, 5);
+      ctx.fill();
+
+      const distProgress = 1 - clamp(game.distance / Math.max(1, game.maxDistance), 0, 1);
+      ctx.fillStyle = '#93c5fd';
+      ctx.beginPath();
+      ctx.roundRect(barX, dBarY, Math.max(6, barW * distProgress), 10, 5);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(253, 226, 168, 0.85)';
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`Progres Tarikan (${sp.tier_label})`, barX, dBarY + 22);
+      ctx.restore();
+
+      // 2. Interactive Circular Reel Wheel
+      ctx.save();
+      ctx.translate(rx, ry);
+
+      // Outer guide track ring
+      ctx.strokeStyle = game.isStruggling
+        ? 'rgba(255, 117, 143, 0.7)'
+        : (game.reelingActiveFrame ? 'rgba(184, 224, 210, 0.9)' : 'rgba(253, 226, 168, 0.42)');
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, rr + 10, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Reel body disc
+      const reelGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, rr);
+      reelGrad.addColorStop(0, '#5a4a6e');
+      reelGrad.addColorStop(1, '#2b2542');
+      ctx.fillStyle = reelGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, rr, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#fde2a8';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Rotating spokes & wooden crank handle
+      ctx.rotate(game.reelAngle);
+      ctx.strokeStyle = 'rgba(253, 226, 168, 0.35)';
+      ctx.lineWidth = 3;
+      for (let s = 0; s < 4; s++) {
+        const ang = (Math.PI / 2) * s;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(ang) * (rr - 8), Math.sin(ang) * (rr - 8));
+        ctx.stroke();
+      }
+
+      // Crank arm & knob
+      ctx.strokeStyle = '#fde2a8';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(rr * 0.74, 0);
+      ctx.stroke();
+
+      ctx.fillStyle = '#f28482';
+      ctx.strokeStyle = '#fff3d6';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(rr * 0.74, 0, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Center brass hub
+      ctx.fillStyle = '#fde2a8';
+      ctx.beginPath();
+      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Center label below reel
+      ctx.save();
+      ctx.fillStyle = game.isStruggling ? '#ff758f' : '#fde2a8';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        game.isStruggling ? 'LEPAS SENTUHAN / BUKA TELAPAK (1.45x ULUR)' : '↻ PUTAR MENGELILINGI RODA REEL',
+        rx,
+        ry + rr + 26
+      );
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 15. BOOTSTRAP & 60 FPS ANIMATION LOOP
+    // =========================================================================
+    updateLayoutAnchors();
+    initEnvironment();
+    enterState(CONFIG.states.BAITING);
+
+    let lastFrameMs = performance.now();
+    function mainLoop(nowMs) {
+      const dt = Math.min((nowMs - lastFrameMs) / 1000, 0.05);
+      lastFrameMs = nowMs;
+
+      if (input.cameraMode) {
+        processWebcamFrame(nowMs);
+      }
+
+      if (!game.modalOpen) {
+        updateSimulation(dt);
+      }
+      renderScene();
+
+      requestAnimationFrame(mainLoop);
+    }
+
+    requestAnimationFrame(mainLoop);
+  </script>
+</body>
+</html>
